@@ -1,14 +1,11 @@
 # Lima macOS VM Management
 # Manages four VM instances: macos-27, macos-26, macos-15 (N-2), macos-14 (N-3)
-# plus test VMs: macos-26-test, macos-15-test
 
 .PHONY: build-26 patch-26 clean-26 rebuild-26 runner-26 network-26 \
         build-27 patch-27 clean-27 rebuild-27 runner-27 network-27 \
         ci-netatalk-27 \
         build-15 patch-15 clean-15 rebuild-15 runner-15 \
         build-14 patch-14 clean-14 rebuild-14 runner-14 \
-        build-26-test clean-26-test rebuild-26-test \
-        build-15-test clean-15-test rebuild-15-test \
         status help
 
 # ── Tool paths ────────────────────────────────────────────────────────────────
@@ -50,15 +47,11 @@ INSTANCE_26      := macos-26
 INSTANCE_27      := macos-27
 INSTANCE_15      := macos-15
 INSTANCE_14      := macos-14
-INSTANCE_26_TEST := macos-26-test
-INSTANCE_15_TEST := macos-15-test
 
 CONFIG_26      := $(CURDIR)/macos-26.yaml
 CONFIG_27      := $(CURDIR)/macos-27.yaml
 CONFIG_15      := $(CURDIR)/macos-15.yaml
 CONFIG_14      := $(CURDIR)/macos-14.yaml
-CONFIG_26_TEST := $(CURDIR)/macos-26-test.yaml
-CONFIG_15_TEST := $(CURDIR)/macos-15-test.yaml
 
 RUNNER_26      := macOS_26
 RUNNER_27      := macOS_27
@@ -278,30 +271,6 @@ rebuild-14: clean-14 build-14
 runner-14:
 	$(call start_runner,$(INSTANCE_14),$(RUNNER_14))
 
-# ── macOS 26 test (patch validation — no provisioning) ────────────────────────
-
-build-26-test:
-	$(LIMACTL) create --tty=false --name=$(INSTANCE_26_TEST) $(CONFIG_26_TEST)
-	$(LIMACTL) start $(INSTANCE_26_TEST)
-
-clean-26-test:
-	-$(LIMACTL) stop -f $(INSTANCE_26_TEST)
-	$(LIMACTL) remove -f $(INSTANCE_26_TEST)
-
-rebuild-26-test: clean-26-test build-26-test
-
-# ── macOS 15 test (patch validation — no provisioning) ────────────────────────
-
-build-15-test:
-	$(LIMACTL) create --tty=false --name=$(INSTANCE_15_TEST) $(CONFIG_15_TEST)
-	$(LIMACTL) start $(INSTANCE_15_TEST)
-
-clean-15-test:
-	-$(LIMACTL) stop -f $(INSTANCE_15_TEST)
-	$(LIMACTL) remove -f $(INSTANCE_15_TEST)
-
-rebuild-15-test: clean-15-test build-15-test
-
 # ── Status and help ───────────────────────────────────────────────────────────
 
 status:
@@ -339,15 +308,6 @@ help:
 	@echo "  patch-<vm>         Stop a VM, customize its disk from the host (macos-setup), start it"
 	@echo "                     (<vm>: 26, 27, 15, 14; run by build-<vm>, also usable alone)"
 	@echo "  ci-netatalk-27     Run the netatalk workflow on the macOS_27 runner only and wait"
-	@echo ""
-	@echo "Test VMs (no runner registration):"
-	@echo "  build-26-test      Create and start the stock macOS 26 patch-validation VM"
-	@echo "  clean-26-test      Stop and remove the macOS 26 patch-validation VM"
-	@echo "  rebuild-26-test    Clean then build the macOS 26 patch-validation VM"
-	@echo ""
-	@echo "  build-15-test      Create and start the stock macOS 15 patch-validation VM"
-	@echo "  clean-15-test      Stop and remove the macOS 15 patch-validation VM"
-	@echo "  rebuild-15-test    Clean then build the macOS 15 patch-validation VM"
 	@echo ""
 	@echo "Other:"
 	@echo "  status             Show all Lima instance states"
