@@ -72,15 +72,6 @@ define wait_mount
 	done; echo "[wait-mount] virtiofs mount ready"
 endef
 
-# Sets MACOS_PASSWORD (if exported) as the account password and re-applies auto-login with it
-# (configure.sh autologin -> configure_password, configure_autologin). No-op when unset.
-# Usage: $(call set_password,INSTANCE_NAME)
-define set_password
-	@if [ -n "$$MACOS_PASSWORD" ]; then \
-		$(LIMACTL) shell $(1) env MACOS_PASSWORD="$$MACOS_PASSWORD" /Volumes/lima_mac/configure.sh autologin; \
-	else echo "[set-password] MACOS_PASSWORD not set; keeping the generated password (~/password)"; fi
-endef
-
 # Starts the GitHub runner on an existing VM (starting the VM first if needed). If the runner
 # is not online, its registration is cleared and recreated via ghrunner, so a registration
 # GitHub expired after inactivity is replaced. An online runner is left alone (no job cancels).
@@ -126,7 +117,6 @@ build-26:
 	@[ "$(SKIP_MACPORTS)" = "1" ] || $(LIMACTL) shell $(INSTANCE_26) /Volumes/lima_mac/macports.sh
 	$(CURDIR)/scripts/autologin-reboot.sh $(INSTANCE_26) $(LIMACTL)
 	$(call wait_mount,$(INSTANCE_26))
-	$(call set_password,$(INSTANCE_26))
 	$(MAKE) patch-26
 	$(LIMACTL) shell $(INSTANCE_26) env \
 		RUNNER_LABEL=$(RUNNER_26) \
@@ -156,7 +146,7 @@ network-26:
 # host. Setup Assistant creates the home at /Users/<host user>; lima-devl's guest agent
 # moves it to /Users/<host user>.guest before the first login. Lima generates the initial
 # password (~/password) and turns on auto-login with it (osOpts.Darwin.autoLogin, lima-devl
-# A1); set_password replaces it with MACOS_PASSWORD when that is exported.
+# A1).
 
 build-27:
 	$(LIMACTL) create --tty=false --name=$(INSTANCE_27) $(CONFIG_27)
@@ -168,7 +158,6 @@ build-27:
 	@[ "$(SKIP_MACPORTS)" = "1" ] || $(LIMACTL) shell $(INSTANCE_27) /Volumes/lima_mac/macports.sh
 	$(CURDIR)/scripts/autologin-reboot.sh $(INSTANCE_27) $(LIMACTL)
 	$(call wait_mount,$(INSTANCE_27))
-	$(call set_password,$(INSTANCE_27))
 	$(MAKE) patch-27
 	$(LIMACTL) shell $(INSTANCE_27) env \
 		RUNNER_LABEL=$(RUNNER_27) \
@@ -219,7 +208,6 @@ build-15:
 	@[ "$(SKIP_MACPORTS)" = "1" ] || $(LIMACTL) shell $(INSTANCE_15) /Volumes/lima_mac/macports.sh
 	$(CURDIR)/scripts/autologin-reboot.sh $(INSTANCE_15) $(LIMACTL)
 	$(call wait_mount,$(INSTANCE_15))
-	$(call set_password,$(INSTANCE_15))
 	$(MAKE) patch-15
 	$(LIMACTL) shell $(INSTANCE_15) env \
 		RUNNER_LABEL=$(RUNNER_15) \
@@ -251,7 +239,6 @@ build-14:
 	@[ "$(SKIP_MACPORTS)" = "1" ] || $(LIMACTL) shell $(INSTANCE_14) /Volumes/lima_mac/macports.sh
 	$(CURDIR)/scripts/autologin-reboot.sh $(INSTANCE_14) $(LIMACTL)
 	$(call wait_mount,$(INSTANCE_14))
-	$(call set_password,$(INSTANCE_14))
 	$(MAKE) patch-14
 	$(LIMACTL) shell $(INSTANCE_14) env \
 		RUNNER_LABEL=$(RUNNER_14) \

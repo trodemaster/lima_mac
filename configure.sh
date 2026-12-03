@@ -5,15 +5,13 @@
 # It is designed to be idempotent — safe to run multiple times.
 #
 # Environment Variables:
-#   MACOS_PASSWORD      - Set password for the current user (optional, skipped if unset)
 #   SKIP_CHEZMOI        - Skip chezmoi dotfiles provisioning (set to 1 to skip)
 #   SSH_PUBLIC_KEY      - Literal public key content to write as the sole authorized_keys entry.
 #                         Overrides Lima's default multi-key injection. Leave unset to keep
 #                         Lima's default behavior (all ~/.ssh/*.pub keys from the host).
-#   AUTO_LOGIN         - Enable automatic login for current user so the GUI session
-#                         starts on boot and LaunchAgent runner services auto-start.
-#                         Defaults to 1 (on). Set to 0 to show the login screen.
-#                         WARNING: bypasses the login screen — only use in trusted envs.
+#   AUTO_LOGIN         - Re-apply automatic login in the `autologin` subcommand (run after
+#                         an OS update). Defaults to 1 (on). Lima turns auto-login on in
+#                         the first place (osOpts.Darwin.autoLogin in the yaml).
 #   GITHUB_TOKEN       - Personal access token with repo/actions scope for runner setup.
 #                         Required for configure_runner; skipped if unset.
 #   RUNNER_LABEL       - GitHub Actions runner name (e.g. macOS_26). Required for runner setup.
@@ -22,9 +20,7 @@
 #
 # Usage:
 #   ./configure.sh                                # Run all configuration steps
-#   MACOS_PASSWORD="mypass" ./configure.sh        # Set password during config
 #   SKIP_CHEZMOI=1 ./configure.sh                 # Skip chezmoi provisioning
-#   MACOS_PASSWORD="mypass" SKIP_CHEZMOI=1 ./configure.sh  # Password only, no dotfiles
 
 set -eux -o pipefail
 
@@ -96,8 +92,7 @@ main() {
             configure_network
             ;;
         autologin)
-            # Re-apply auto-login after OS upgrades clear the setting.
-            configure_password
+            # Re-apply auto-login with ~/password (autologin-reboot.sh, after an OS update).
             configure_autologin
             run_with_timeout 60 configure_screensaver || log_warn "configure_screensaver timed out or failed (non-fatal — see run_with_timeout comment)"
             ;;
@@ -108,8 +103,7 @@ main() {
                 exit 1
             fi
             log_info "Starting macOS VM configuration..."
-            configure_password
-            configure_autologin
+            configure_autologin_provision
             run_with_timeout 60 configure_setup_assistant || log_warn "configure_setup_assistant timed out or failed (non-fatal — see run_with_timeout comment)"
             run_with_timeout 60 configure_screensaver || log_warn "configure_screensaver timed out or failed (non-fatal — see run_with_timeout comment)"
             run_with_timeout 60 configure_network || log_warn "configure_network timed out or failed (non-fatal — see run_with_timeout comment)"
@@ -593,7 +587,7 @@ configure_autologin() {
     local current_user password_file password_val
     current_user=$(whoami)
 
-    # configure_password runs first so ~/password always reflects the current password.
+    # ~/password holds Lima's generated password, which is the account password.
     password_file="$HOME/password"
     if [[ ! -f "$password_file" ]]; then
         log_warn "~/password not found; skipping auto-login (Lima password file missing)"
@@ -642,6 +636,24 @@ configure_autologin() {
     log_warn "Login screen is bypassed; only use this in a trusted/private environment"
 }
 
+# Auto-login for the provisioning run, which Lima repeats on every boot.
+# Lima turns auto-login on itself: every macos-*.yaml sets osOpts.Darwin.autoLogin
+# (lima-devl A1), and the guest agent writes /etc/kcpassword and autoLoginUser with the
+# generated password (~/password) when it creates the account. So here it is only
+# checked, not set up. The `autologin` subcommand still calls configure_autologin: after
+# make's set_password changes the password, or after an OS update (autologin-reboot.sh),
+# both have to be rewritten.
+configure_autologin_provision() {
+    local current_user login_user kcpassword=no
+    current_user=$(whoami)
+    log_info "Auto-login is set up by Lima (osOpts.Darwin.autoLogin), not here"
+    login_user=$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null || true)
+    [[ -f /etc/kcpassword ]] && kcpassword=yes
+    if [[ "$kcpassword" != "yes" || "$login_user" != "$current_user" ]]; then
+        log_warn "Lima did not turn on auto-login for $current_user (/etc/kcpassword: $kcpassword, autoLoginUser: ${login_user:-unset})"
+    fi
+}
+
 # ── SSH Key Configuration ──────────────────────────────────────────────────────
 
 configure_ssh_keys() {
@@ -672,59 +684,6 @@ configure_ssh_keys() {
     chmod 600 "$HOME/.ssh/authorized_keys"
 
     log_info "authorized_keys set: specified key + Lima operational key"
-}
-
-# ── Password Configuration ─────────────────────────────────────────────────────
-
-configure_password() {
-    log_info "Configuring macOS user password..."
-    
-    if [[ -z "${MACOS_PASSWORD:-}" ]]; then
-        log_warn "MACOS_PASSWORD not set; keeping Lima-generated password (see ~/password)"
-        return 0
-    fi
-    
-    local current_user
-    current_user=$(whoami)
-    local password_file="$HOME/password"
-    
-    if [[ ! -f "$password_file" ]]; then
-        log_warn "Lima password file ($password_file) not found; skipping password change"
-        return 0
-    fi
-    
-    local old_password
-    set +x  # keep the password out of the xtrace log
-    old_password=$(cat "$password_file")
-    set -x
-    
-    log_info "Setting password for user: $current_user"
-    # Use sysadminctl -resetPasswordFor which works with Secure Token accounts.
-    # The Lima-generated old password is used as the admin credential since the
-    # guest user is the only admin. Note: this does not update the login keychain.
-    # Disable errexit and trace to avoid leaking secrets in logs.
-    set +ex
-    sudo sysadminctl \
-        -adminUser "$current_user" \
-        -adminPassword "$old_password" \
-        -resetPasswordFor "$current_user" \
-        -newPassword "$MACOS_PASSWORD" \
-        >/dev/null 2>&1
-    local rc=$?
-    set -ex
-
-    if [[ $rc -eq 0 ]]; then
-        set +x
-        chmod u+w "$password_file"
-        echo "$MACOS_PASSWORD" > "$password_file"
-        chmod 400 "$password_file"
-        set -x
-        log_info "Password configured successfully (keychain unchanged — update manually if needed)"
-    else
-        log_warn "Password change failed (rc=$rc)"
-        log_warn "Change it manually via: passwd  OR  System Settings > Users & Groups"
-        log_warn "Current generated password: cat ~/password"
-    fi
 }
 
 # ── Chezmoi Dotfiles ──────────────────────────────────────────────────────────

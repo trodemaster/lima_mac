@@ -116,7 +116,7 @@ make macos-15 && make run-15 && make macports-15 && make register-15
 
 ```bash
 cp example.envrc .envrc
-# edit .envrc — set at minimum MACOS_PASSWORD
+# edit .envrc — all variables are optional
 direnv allow     # or: source .envrc
 ```
 
@@ -166,10 +166,13 @@ inside the VM at first boot via the shared volume mount.
 
 | Variable        | Default | Purpose                                                       |
 |-----------------|---------|---------------------------------------------------------------|
-| `MACOS_PASSWORD`| —       | Sets the guest user password (replaces Lima-generated one)    |
 | `SKIP_CHEZMOI`  | `0`     | Set to `1` to skip dotfile provisioning (speeds up rebuilds)  |
 | `SSH_PUBLIC_KEY` | —      | Injects a specific SSH public key into `authorized_keys`       |
-| `AUTO_LOGIN`    | `1`     | Set to `0` to show the login screen instead of auto-login     |
+| `AUTO_LOGIN`    | `1`     | Set to `0` to not re-apply auto-login after an OS update. To turn auto-login off, set `osOpts.Darwin.autoLogin: false` in the yaml |
+
+The guest account keeps the password Lima generates (the guest's `~/password`); sudo is
+passwordless and SSH uses keys, so nothing here needs it. Lima also turns on automatic login
+with it (`osOpts.Darwin.autoLogin` in each `macos-*.yaml`).
 
 MacPorts installation (`make macports-*`) is independent of these variables — it is not
 controlled by `configure.sh` and is always explicit.

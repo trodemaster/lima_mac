@@ -10,8 +10,7 @@
 #   - macOS 27 host for guest provisioning (older hosts fall back to fake cloud-init)
 #   - lima-devl with the P1 guest provisioning patch
 #
-# Usage (Lima generates the initial password and keeps it in the guest's ~/password; if
-# MACOS_PASSWORD is exported, make sets it as the account password afterwards):
+# Usage (Lima generates the account password and keeps it in the guest's ~/password):
 #   make rebuild-27
 # or by hand:
 #   limactl create --name=macos-27 ./macos-27.yaml
@@ -121,8 +120,8 @@ vmOpts:
 osOpts:
   Darwin:
     suppressFirstLoginSetup: true
-    # Automatic login (lima-devl A1), turned on when the account is created, so it takes
-    # effect from the second boot; the runner needs a GUI session.
+    # Automatic login (lima-devl A1) with Lima's generated password (~/password), turned on
+    # when the account is created, so it takes effect from the second boot.
     autoLogin: true
     # TCC entries written into the guest while the disk is patched, before the
     # first boot (lima-devl B2).

@@ -272,7 +272,9 @@ same way as 26/15: Lima/Apple provision the account, then `tools/macos-setup` cu
 the disk from the host (wallpaper, screensaver, energy, TCC AppleEvents). Checked on a
 clean `make rebuild-27`: account `<user>.guest` (r6 naming), passwordless sudo, Finder and Terminal
 AppleEvents without a dialog, netatalk CI green on `macOS_27`. Not exercised: a
-non-empty `MACOS_PASSWORD` on top of a provisioned account.
+non-empty `MACOS_PASSWORD` on top of a provisioned account. (2026-12-03: `MACOS_PASSWORD`
+was removed; the account keeps Lima's generated password, and Lima's `osOpts.Darwin.autoLogin`
+turns on auto-login with it on every macOS version.)
 
 ## 2026-11-13 Moving the home (lima-devl P1 r8/r9)
 

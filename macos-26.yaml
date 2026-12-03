@@ -110,6 +110,9 @@ osOpts:
   Darwin:
     suppressFirstLoginSetup: true
     clipboard: true
+    # Automatic login (lima-devl A1) with Lima's generated password (~/password), turned on
+    # when the account is created, so it takes effect from the second boot.
+    autoLogin: true
     # TCC entries written into the guest while the disk is patched, before the
     # first boot (lima-devl B2).
     tccPermissions:
