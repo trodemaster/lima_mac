@@ -32,7 +32,7 @@ minimumLimaVersion: "2.1.0"
 # ── Image ──────────────────────────────────────────────────────────────────────
 
 images:
-- location: "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw"
+- location: "https://updates.cdn-apple.com/2026FallFCS/4686dae0-e307-41d0-91de-505318423d84/UniversalMac_27.3_26C62_Restore.ipsw"
   arch: "aarch64"
 
 # macOS guests require VZ (Apple Virtualization.framework) — QEMU is not supported
