@@ -57,7 +57,7 @@ directly for managed domains, so they survive the first boot intact.
 
 | Path | Purpose |
 |------|---------|
-| `/Library/Application Support/com.apple.TCC/TCC.db` | Pre-seeds system-level TCC permissions (sshd full disk access, guestagent full disk access, Terminal accessibility) |
+| `/Library/Application Support/com.apple.TCC/TCC.db` | Pre-seeds system-level TCC permissions (Full Disk Access for sshd and, on macOS 27+, the guest agent) |
 
 **Constraint**: Only the system TCC.db is written. Writing to the user TCC.db
 (`~/Library/Application Support/com.apple.TCC/TCC.db`) via B2 disk patching is
@@ -415,12 +415,12 @@ overwrites the user database during the first GUI session. Any path-based custom
 (e.g., `kTCCServiceAccessibility` for `/opt/local/bin/cliclick`, `kTCCServiceAppleEvents`
 for `/bin/sh`) written at disk-patch time will not survive to the first login.
 
-The viable B2 TCC entries are preset-based writes to the **system** TCC.db:
+The viable TCC entries are writes to the **system** TCC.db:
 
-| Preset / Entry | DB | Purpose |
+| Entry | DB | Purpose |
 |---|---|---|
-| `sshd-full-disk-access` | system | sshd can read any file |
-| `lima-guestagent-full-disk-access` | system | guest agent can read any file |
+| sshd (`osOpts.Darwin.sshFullDiskAccess: true`) | system | SSH sessions have Full Disk Access |
+| Lima guest agent (automatic, macOS 27+ guests only) | system | the agent can move the home that Setup Assistant creates |
 | ~~`terminal-accessibility`~~ | system | removed 2026-11-26 (B2 r16): the row survives but macOS 26/27 ignore it |
 
 ---

@@ -147,9 +147,10 @@ kTCCServiceSystemPolicyAllFiles | /usr/libexec/sshd-keygen-wrapper | path | allo
 kTCCServiceSystemPolicyAllFiles | /Volumes/cidata/lima-guestagent  | path | allow  (csreq NULL; tccd records the agent's cdhash on first use)
 ```
 
-B2 is presets only since r17 (`sshd-full-disk-access`, `lima-guestagent-full-disk-access`);
-custom entries and the Terminal preset are gone (macOS 26/27 ignore pre-written Accessibility
-rows). Customization that needs other TCC rows goes through `tools/macos-setup` (`make patch-NN`).
+B2 is one boolean since r23, `osOpts.Darwin.sshFullDiskAccess`, which writes the sshd row. The
+guest agent row is written automatically, only for macOS 27+ guests on a macOS 27+ host.
+Presets and custom entries are gone (macOS 26/27 ignore pre-written Accessibility rows).
+Customization that needs other TCC rows goes through `tools/macos-setup` (`make patch-NN`).
 
 ### Checking for bad entries
 
@@ -211,9 +212,7 @@ Correct placement in `osOpts.Darwin` (lima-devl B2 r14+; before that it was
 osOpts:
   Darwin:
     suppressFirstLoginSetup: true   # <-- REQUIRED, must not be omitted
-    tccPermissions:
-      - preset: sshd-full-disk-access
-      - preset: lima-guestagent-full-disk-access
+    sshFullDiskAccess: true         # B2 r23+; replaces the tccPermissions presets
 ```
 
 This activates B1 fakecloudinit: cidata.go emits `suppress_first_login_setup: true` into user-data; fakecloudinit reads it and calls `suppressFirstLoginScreens()` from `createUser()` on first boot, writing the SetupAssistant plist with `MiniBuddyLaunchReason: 0`.
@@ -307,7 +306,7 @@ When refactoring B1/B2 patches in `lima-devl`:
 
 3. **Instance copies out of sync** — after editing templates, instance copies in `~/.lima/*/lima.yaml` must be updated manually. The Makefile `rebuild-*` targets do a fresh `limactl create` from the template, but existing instances need manual updates.
 
-4. **B2 TCC entries missing** — if the `osOpts.Darwin.tccPermissions` section is malformed YAML or missing a required preset, Lima silently skips patching. Inspect system TCC DB after disk attach to confirm all 4 expected entries are present.
+4. **B2 TCC entries missing** — if `osOpts.Darwin.sshFullDiskAccess` is missing or misspelled, SSH gets no Full Disk Access and Lima doesn't report it. The old `tccPermissions` is ignored the same way. Check the system TCC DB for the sshd row.
 
 5. **`disk.patched` sentinel not created** — if `limactl create` exits with an error mid-way, the sentinel may not exist. The disk may be in a partially patched state. Best fix: `limactl remove -f macos-26` and rebuild.
 
