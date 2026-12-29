@@ -1,11 +1,11 @@
 # Lima macOS VM Management
 # Manages four VM instances: macos-27, macos-26, macos-15 (N-2), macos-14 (N-3)
 
-.PHONY: build-26 patch-26 clean-26 rebuild-26 runner-26 network-26 \
-        build-27 patch-27 clean-27 rebuild-27 runner-27 network-27 \
+.PHONY: build-26 patch-26 clean-26 rebuild-26 runner-26 network-26 stop-26 restart-26 \
+        build-27 patch-27 clean-27 rebuild-27 runner-27 network-27 stop-27 restart-27 \
         ci-netatalk-27 \
-        build-15 patch-15 clean-15 rebuild-15 runner-15 \
-        build-14 patch-14 clean-14 rebuild-14 runner-14 \
+        build-15 patch-15 clean-15 rebuild-15 runner-15 stop-15 restart-15 \
+        build-14 patch-14 clean-14 rebuild-14 runner-14 stop-14 restart-14 \
         status help
 
 # ── Tool paths ────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ endef
 # disk image (tools/macos-setup), start it again. Replaces the in-guest cliclick steps.
 # Usage: $(call patch_vm,INSTANCE_NAME)
 define patch_vm
-	@[ "$$($(LIMACTL) list $(1) --format '{{.Status}}')" = "Stopped" ] || $(LIMACTL) stop $(1)
+	$(CURDIR)/scripts/stop-vm.sh $(1) $(LIMACTL)
 	$(MACOS_SETUP) -limactl $(LIMACTL) $(1)
 	$(LIMACTL) start $(1)
 	$(call wait_mount,$(1))
@@ -260,6 +260,14 @@ runner-14:
 
 # ── Status and help ───────────────────────────────────────────────────────────
 
+# Stop or restart a VM without leaving its runner's session open on GitHub (scripts/stop-vm.sh).
+# Refuses while a CI job is running; FORCE=1 stops anyway.
+stop-26 stop-27 stop-15 stop-14: stop-%:
+	$(CURDIR)/scripts/stop-vm.sh $(INSTANCE_$*) $(LIMACTL)
+
+restart-26 restart-27 restart-15 restart-14: restart-%: stop-%
+	$(LIMACTL) start --tty=false $(INSTANCE_$*)
+
 status:
 	$(LIMACTL) list
 
@@ -271,23 +279,31 @@ help:
 	@echo "Runner VMs (create, provision, install MacPorts, register GitHub runner):"
 	@echo "  build-27           Build macOS 27 and register the macOS_27 runner"
 	@echo "  clean-27           Deregister runner, stop, and remove macOS 27 VM"
+	@echo "  stop-27            Stop the runner cleanly, then the VM (FORCE=1 even if a job runs)"
+	@echo "  restart-27         stop-27, then start the VM"
 	@echo "  rebuild-27         Clean then build macOS 27"
 	@echo "  runner-27          Start the existing VM's macOS_27 runner; re-register it if offline"
 	@echo "  network-27         Make vzNAT the guest's default route (reach LAN hosts)"
 	@echo ""
 	@echo "  build-26           Build macOS 26 and register the macOS_26 runner"
 	@echo "  clean-26           Deregister runner, stop, and remove macOS 26 VM"
+	@echo "  stop-26            Stop the runner cleanly, then the VM (FORCE=1 even if a job runs)"
+	@echo "  restart-26         stop-26, then start the VM"
 	@echo "  rebuild-26         Clean then build macOS 26"
 	@echo "  runner-26          Start the existing VM's macOS_26 runner; re-register it if offline"
 	@echo "  network-26         Make vzNAT the guest's default route (reach LAN hosts)"
 	@echo ""
 	@echo "  build-15           Build macOS 15 and register the macOS_15 runner"
 	@echo "  clean-15           Deregister runner, stop, and remove macOS 15 VM"
+	@echo "  stop-15            Stop the runner cleanly, then the VM (FORCE=1 even if a job runs)"
+	@echo "  restart-15         stop-15, then start the VM"
 	@echo "  rebuild-15         Clean then build macOS 15"
 	@echo "  runner-15          Start the existing VM's macOS_15 runner; re-register it if offline"
 	@echo ""
 	@echo "  build-14           Build macOS 14 and register the macOS_14 runner"
 	@echo "  clean-14           Deregister runner, stop, and remove macOS 14 VM"
+	@echo "  stop-14            Stop the runner cleanly, then the VM (FORCE=1 even if a job runs)"
+	@echo "  restart-14         stop-14, then start the VM"
 	@echo "  rebuild-14         Clean then build macOS 14"
 	@echo "  runner-14          Start the existing VM's macOS_14 runner; re-register it if offline"
 	@echo ""

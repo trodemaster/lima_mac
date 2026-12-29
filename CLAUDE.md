@@ -14,6 +14,7 @@ Lima configurations and shell scripts for running macOS guest VMs on Apple Silic
 
 ```bash
 make status                  # Show all Lima instance states
+make restart-27              # Stop the runner cleanly, restart the VM (also stop-NN)
 make build-26                # Full build: create, provision, OS update, MacPorts, autologin reboot, wallpaper, register runner
 make clean-26                # Deregister runner, force-stop, and remove VM
 make rebuild-26              # clean then build (same pattern for -27, -15 and -14)
@@ -51,6 +52,8 @@ Override tool paths: `make build-26 LIMACTL=/opt/local/bin/limactl`
 **`macports.sh`** — run explicitly during `build-*`. Installs Xcode CLT (headless via `softwareupdate` with trigger file; retries up to 6× since the update daemon may be busy after an OS update reboot), MacPorts (binary PKG from GitHub API if available, otherwise source build), configures fcix/MIT archive mirrors, and runs `port selfupdate`. Does not touch `sources.conf` — that is managed at CI runtime by `blakeports/scripts/installmacports`.
 
 **Makefile `wait_mount` macro** — called after `autologin-reboot.sh` before the wallpaper step. Polls until `/Volumes/lima_mac/configure.sh` exists inside the guest (up to 2 min, 5s intervals). The Lima guest agent creates the virtiofs symlink a few seconds after SSH is reachable; without this wait the wallpaper step fails with "no such file or directory."
+
+**Stopping a runner VM** — use `make stop-NN` / `restart-NN` (`scripts/stop-vm.sh`; `patch-NN` uses it too), not a bare `limactl stop`. It stops the runner service first; otherwise GitHub can keep the runner's old session and jobs sit queued (11 minutes on 2026-12-28). It refuses while a job runs unless `FORCE=1`.
 
 **`dotfiles.sh`** — applies dotfiles with chezmoi, by hand only: `limactl shell <vm> /Volumes/lima_mac/dotfiles.sh [github-user]`. No build or boot step calls it; the runners never get dotfiles.
 
