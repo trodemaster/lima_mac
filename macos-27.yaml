@@ -20,7 +20,8 @@
 #   https://www.apple.com/legal/sla/
 #
 # ── Known caveats (Lima 2.1) ──────────────────────────────────────────────────
-#   • No support for turning off the video display — always runs with a window.
+#   • No window by default (`video.display: headless`), so `limactl screenshot`
+#     doesn't work. See the Display section to get the window back.
 #   • No automatic port forwarding — use `ssh -L` for manual tunnels, or rely
 #     on the vzNAT IP to reach guest ports directly from the host.
 #   • No support for custom caCerts.
@@ -59,10 +60,12 @@ disk: "128GiB"
 
 # ── Display ────────────────────────────────────────────────────────────────────
 
-# The macOS installer requires a display device. Turning it off is not supported
-# for macOS guests — "default" is the only practical choice here.
+# "headless" keeps the display device but opens no window (Lima > 2.3, lima-devl
+# 2.3.2-dev.20261224). Set "default" to get the window back. For a VM that exists:
+#   limactl stop macos-27 && limactl edit --set '.video.display="default"' macos-27
+# then start it again. "none" removes the device; macOS 15 and 26 need one.
 video:
-  display: "default"
+  display: "headless"
 
 # ── Audio ──────────────────────────────────────────────────────────────────────
 

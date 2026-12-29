@@ -9,6 +9,10 @@
 #   SSH_PUBLIC_KEY      - Literal public key content to write as the sole authorized_keys entry.
 #                         Overrides Lima's default multi-key injection. Leave unset to keep
 #                         Lima's default behavior (all ~/.ssh/*.pub keys from the host).
+#   MACOS_PASSWORD     - Password for the guest account, the same on every VM. Set it in
+#                         .envrc (git-ignored), not on the command line. Applied on every
+#                         boot when it differs; unset keeps Lima's generated password.
+#                         CI jobs can read it in the guest: don't reuse a real password.
 #   AUTO_LOGIN         - Re-apply automatic login in the `autologin` subcommand (run after
 #                         an OS update). Defaults to 1 (on). Lima turns auto-login on in
 #                         the first place (osOpts.Darwin.autoLogin in the yaml).
@@ -103,8 +107,10 @@ main() {
                 exit 1
             fi
             log_info "Starting macOS VM configuration..."
+            configure_password
             configure_autologin_provision
             run_with_timeout 60 configure_setup_assistant || log_warn "configure_setup_assistant timed out or failed (non-fatal — see run_with_timeout comment)"
+            configure_screen_sharing || log_warn "configure_screen_sharing failed (non-fatal)"
             run_with_timeout 60 configure_screensaver || log_warn "configure_screensaver timed out or failed (non-fatal — see run_with_timeout comment)"
             run_with_timeout 60 configure_network || log_warn "configure_network timed out or failed (non-fatal — see run_with_timeout comment)"
             configure_ssh_keys
@@ -149,6 +155,22 @@ configure_screensaver() {
 
 
     log_info "Screensaver, screen lock, and energy saver settings disabled"
+}
+
+# ── Screen Sharing ────────────────────────────────────────────────────────────
+
+# The VMs run without a window (video.display: headless), so Screen Sharing is how to see
+# the screen: open vnc://lima-macos-NN.local from the host. Neither sysadminctl nor
+# kickstart (since 12.1) can turn it on; launchctl can. launchd remembers the enable.
+# Without the Screen Recording and PostEvent rows macos-setup writes (make patch-NN), the
+# login works but the screen is black.
+configure_screen_sharing() {
+    local svc=com.apple.screensharing
+    sudo launchctl enable "system/$svc"
+    if ! sudo launchctl print "system/$svc" &>/dev/null; then
+        sudo launchctl bootstrap system "/System/Library/LaunchDaemons/$svc.plist"
+    fi
+    log_info "Screen Sharing is on: vnc://$(whoami)@$(scutil --get LocalHostName).local"
 }
 
 # ── Network Service Order ─────────────────────────────────────────────────────
@@ -634,6 +656,54 @@ configure_autologin() {
     set -x
     log_info "Auto-login enabled — VM will log in as '$current_user' on next boot"
     log_warn "Login screen is bypassed; only use this in a trusted/private environment"
+}
+
+# Gives the account MACOS_PASSWORD (from .envrc), so every VM has the same one, then makes
+# the login keychain, ~/password and /etc/kcpassword (auto-login) match. Runs on every boot
+# and does nothing when ~/password already holds it. ~/password is written last, so an
+# interrupted run is picked up again on the next boot.
+configure_password() {
+    { set +x; } 2>/dev/null   # keep both passwords out of the log
+    local user rc=0
+    user=$(whoami)
+    _configure_password "$user" || rc=$?
+    unset MACOS_PASSWORD      # not needed by anything configure.sh starts later
+    set -x
+    [[ $rc -eq 0 ]] || log_warn "Password not changed; the account keeps the one in ~/password"
+}
+
+_configure_password() {
+    local user="$1" new="${MACOS_PASSWORD:-}" file="$HOME/password" old
+    if [[ -z "$new" ]]; then
+        log_info "MACOS_PASSWORD not set; keeping Lima's generated password (~/password)"
+        return 0
+    fi
+    [[ -f "$file" ]] || { log_warn "$file not found"; return 1; }
+    old=$(cat "$file")
+    if [[ "$old" == "$new" ]]; then
+        log_info "Account password already matches MACOS_PASSWORD"
+        return 0
+    fi
+
+    if ! /usr/bin/dscl /Search -authonly "$user" "$new" &>/dev/null; then
+        # With the old password as admin, this keeps the account's Secure Token.
+        sudo sysadminctl -adminUser "$user" -adminPassword "$old" \
+            -resetPasswordFor "$user" -newPassword "$new" &>/dev/null || true
+        # sysadminctl can fail and still exit 0, so check the result itself.
+        if ! /usr/bin/dscl /Search -authonly "$user" "$new" &>/dev/null; then
+            log_warn "The account does not accept MACOS_PASSWORD (password policy?)"
+            return 1
+        fi
+    fi
+    security set-keychain-password -o "$old" -p "$new" \
+        "$HOME/Library/Keychains/login.keychain-db" &>/dev/null ||
+        log_warn "Login keychain password not changed (no keychain yet, or it has another password)"
+    if [[ "${AUTO_LOGIN:-1}" != "0" ]]; then
+        _write_kcpassword "$new" || return 1
+    fi
+    # Same owner and mode as Lima's file; written beside it, then moved into place.
+    (umask 077 && printf '%s\n' "$new" > "$file.new") && chmod 400 "$file.new" && mv -f "$file.new" "$file" || return 1
+    log_info "Account password, auto-login and ~/password now use MACOS_PASSWORD"
 }
 
 # Auto-login for the provisioning run, which Lima repeats on every boot.

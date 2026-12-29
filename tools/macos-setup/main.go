@@ -130,6 +130,7 @@ var tasks = []task{
 	{"screensaver and screen lock", taskScreensaver},
 	{"energy saver", taskEnergy},
 	{"TCC: Terminal/Finder AppleEvents, runner network volumes", taskTCC},
+	{"TCC: Screen Sharing", taskScreenSharing},
 }
 
 func main() {
@@ -645,6 +646,27 @@ func taskTCC(v *volume) error {
 			node, runnerNodeCsreq)
 	}
 	return sqlite(v.abs(db), sql.String())
+}
+
+// taskScreenSharing lets the Screen Sharing agent record the screen and send input, in the
+// system TCC database. System Settings grants both when Screen Sharing is turned on there;
+// configure.sh turns the service on with launchctl, which doesn't, and the viewer then logs
+// in to a black screen. auth_reason 4 is "set by the system", as in the rows tccd writes.
+func taskScreenSharing(v *volume) error {
+	db := v.abs("Library/Application Support/com.apple.TCC/TCC.db")
+	if err := checkTCC(db, db); err != nil {
+		return err
+	}
+	// csreq -r='identifier "com.apple.screensharing.agent" and anchor apple' -b
+	const csreq = "FADE0C000000003C0000000100000006000000020000001D636F6D2E6170706C652E73637265656E73686172696E672E6167656E7400000000000003"
+	var sql strings.Builder
+	for _, service := range []string{"kTCCServiceScreenCapture", "kTCCServicePostEvent"} {
+		fmt.Fprintf(&sql, "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, "+
+			"policy_id, indirect_object_identifier_type, indirect_object_identifier, indirect_object_code_identity, flags, last_modified) "+
+			"VALUES ('%s', 'com.apple.screensharing.agent', 0, 2, 4, 1, X'%s', NULL, 0, 'UNUSED', NULL, NULL, CAST(strftime('%%s','now') AS INTEGER));",
+			service, csreq)
+	}
+	return sqlite(db, sql.String())
 }
 
 func sqlite(db, sql string) error {

@@ -162,17 +162,33 @@ make register-26 GHRUNNER=/path/to/ghrunner
 ## Environment variables (`.envrc`)
 
 Copy `example.envrc` to `.envrc` (gitignored). Variables are read by `configure.sh`
-inside the VM at first boot via the shared volume mount.
+inside the VM on every boot via the shared volume mount. Keep the file the same on each
+host (far-star, umac).
 
 | Variable        | Default | Purpose                                                       |
 |-----------------|---------|---------------------------------------------------------------|
+| `MACOS_PASSWORD` | —      | Password of the guest account, the same on every VM. CI jobs can read it in the guest, so use one you use nowhere else |
 | `SKIP_CHEZMOI`  | `0`     | Set to `1` to skip dotfile provisioning (speeds up rebuilds)  |
 | `SSH_PUBLIC_KEY` | —      | Injects a specific SSH public key into `authorized_keys`       |
 | `AUTO_LOGIN`    | `1`     | Set to `0` to not re-apply auto-login after an OS update. To turn auto-login off, set `osOpts.Darwin.autoLogin: false` in the yaml |
 
-The guest account keeps the password Lima generates (the guest's `~/password`); sudo is
-passwordless and SSH uses keys, so nothing here needs it. Lima also turns on automatic login
-with it (`osOpts.Darwin.autoLogin` in each `macos-*.yaml`).
+Lima creates the guest account with a random password and turns on automatic login
+(`osOpts.Darwin.autoLogin` in each `macos-*.yaml`). `configure.sh` then changes the account,
+login keychain, automatic login and `~/password` to `MACOS_PASSWORD`. To change it later,
+edit `.envrc` and restart the VM.
+
+## Seeing the screen
+
+The 15, 26 and 27 VMs run without a window (`video.display: headless`). Use Screen Sharing
+from the host, with `MACOS_PASSWORD`:
+
+```bash
+open vnc://blake@lima-macos-27.local
+```
+
+`configure.sh` turns the service on. `macos-setup` (`make patch-NN`, part of every build)
+writes the Screen Recording and input permissions it needs; without them the login works but
+the screen is black.
 
 MacPorts installation (`make macports-*`) is independent of these variables — it is not
 controlled by `configure.sh` and is always explicit.
