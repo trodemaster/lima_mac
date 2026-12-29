@@ -153,9 +153,8 @@ provision:
         echo "%admin ALL=(ALL) NOPASSWD:ALL" | sudo -A tee /etc/sudoers.d/admin
       fi
 
-  # Apply dotfiles via chezmoi (https://chezmoi.io).
-  # This runs the configure.sh script which handles all VM configuration.
-  # The script is idempotent — safe to re-run on restart.
+  # configure.sh does the VM configuration. Lima runs it on every boot, so it has to be
+  # safe to repeat.
   - mode: user
     script: |
       #!/bin/bash

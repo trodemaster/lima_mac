@@ -5,7 +5,6 @@
 # It is designed to be idempotent — safe to run multiple times.
 #
 # Environment Variables:
-#   SKIP_CHEZMOI        - Skip chezmoi dotfiles provisioning (set to 1 to skip)
 #   SSH_PUBLIC_KEY      - Literal public key content to write as the sole authorized_keys entry.
 #                         Overrides Lima's default multi-key injection. Leave unset to keep
 #                         Lima's default behavior (all ~/.ssh/*.pub keys from the host).
@@ -24,7 +23,6 @@
 #
 # Usage:
 #   ./configure.sh                                # Run all configuration steps
-#   SKIP_CHEZMOI=1 ./configure.sh                 # Skip chezmoi provisioning
 
 set -eux -o pipefail
 
@@ -114,7 +112,6 @@ main() {
             run_with_timeout 60 configure_screensaver || log_warn "configure_screensaver timed out or failed (non-fatal — see run_with_timeout comment)"
             run_with_timeout 60 configure_network || log_warn "configure_network timed out or failed (non-fatal — see run_with_timeout comment)"
             configure_ssh_keys
-            configure_chezmoi
             log_info "Configuration complete!"
             ;;
         *)
@@ -754,50 +751,6 @@ configure_ssh_keys() {
     chmod 600 "$HOME/.ssh/authorized_keys"
 
     log_info "authorized_keys set: specified key + Lima operational key"
-}
-
-# ── Chezmoi Dotfiles ──────────────────────────────────────────────────────────
-
-configure_chezmoi() {
-    log_info "Configuring dotfiles via chezmoi..."
-
-    # Skip if explicitly requested (useful for debugging or fast VM rebuilds)
-    if [[ "${SKIP_CHEZMOI:-0}" == "1" ]]; then
-        log_warn "Skipping chezmoi configuration (SKIP_CHEZMOI=1)"
-        return 0
-    fi
-
-    local install_script="/tmp/lima-chezmoi-install.sh"
-    local log_file="/tmp/lima-chezmoi.log"
-
-    # Download the chezmoi installer to a file.
-    # Using -o rather than command substitution so we can detect failures
-    # and avoid passing an empty string to sh -c.
-    if ! curl -fsLS get.chezmoi.io -o "$install_script"; then
-        log_warn "Failed to download chezmoi installer (network not yet ready?)"
-        log_warn "Re-run configure.sh manually after boot: SKIP_CHEZMOI=0 /Volumes/lima_mac/configure.sh"
-        return 0
-    fi
-    chmod +x "$install_script"
-
-    # Run chezmoi in the background so this script returns quickly — Lima's boot.sh
-    # writes lima-boot-done after this script exits, and limactl start waits for
-    # that marker within a 600-second timeout. A full chezmoi bootstrap (MacPorts
-    # + dotfiles) takes 15-20 minutes.
-    #
-    # Use a subshell with stdin/stdout/stderr fully redirected so the process
-    # survives after configure.sh exits (no terminal, no SIGHUP from parent).
-    # Progress: limactl shell macos-26 tail -f $log_file
-    (
-        exec < /dev/null
-        exec >> "$log_file" 2>&1
-        "$install_script" init --apply trodemaster --use-builtin-git true
-    ) &
-    local bg_pid=$!
-    disown "$bg_pid"
-
-    log_info "Chezmoi running in background (pid $bg_pid)"
-    log_info "Monitor progress: limactl shell macos-26 tail -f $log_file"
 }
 
 # ── GitHub Actions Runner ─────────────────────────────────────────────────────

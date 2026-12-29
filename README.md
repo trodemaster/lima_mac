@@ -22,6 +22,7 @@ lima_mac/
   Makefile           ← VM lifecycle + MacPorts install + runner registration
   configure.sh       ← in-guest setup at first boot (password, auto-login, SSH keys)
   macports.sh        ← install Xcode CLT + MacPorts in the VM (run once, explicit)
+  dotfiles.sh        ← apply dotfiles with chezmoi; by hand only, never part of a build
   .envrc             ← local secrets (gitignored, copy from example.envrc)
   macos-26.yaml      ┐
   macos-15.yaml      ┘
@@ -168,7 +169,6 @@ host (far-star, umac).
 | Variable        | Default | Purpose                                                       |
 |-----------------|---------|---------------------------------------------------------------|
 | `MACOS_PASSWORD` | —      | Password of the guest account, the same on every VM. CI jobs can read it in the guest, so use one you use nowhere else |
-| `SKIP_CHEZMOI`  | `0`     | Set to `1` to skip dotfile provisioning (speeds up rebuilds)  |
 | `SSH_PUBLIC_KEY` | —      | Injects a specific SSH public key into `authorized_keys`       |
 | `AUTO_LOGIN`    | `1`     | Set to `0` to not re-apply auto-login after an OS update. To turn auto-login off, set `osOpts.Darwin.autoLogin: false` in the yaml |
 

@@ -287,7 +287,7 @@ Key make targets: `build-26`, `clean-26`, `rebuild-26` (same pattern for `-27`, 
 
 | Invocation | What it does |
 |-----------|-------------|
-| `./configure.sh` (no arg) | Full first-boot: password, autologin, setup_assistant, screensaver, SSH keys, chezmoi |
+| `./configure.sh` (no arg) | Full first-boot: password, autologin, setup_assistant, screensaver, SSH keys |
 | `./configure.sh wallpaper` | Desktop wallpaper (Finder AppleEvents), Terminal AppleEvents pre-approval |
 | `./configure.sh runner` | GitHub Actions runner registration (needs `RUNNER_TOKEN`, `RUNNER_LABEL`) |
 | `./configure.sh autologin` | Re-applies kcpassword + screensaver after OS upgrade clears autologin |

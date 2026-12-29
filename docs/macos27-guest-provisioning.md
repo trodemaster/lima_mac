@@ -180,7 +180,7 @@ no empty-struct-as-flag).
 
 Once the native path is stable, for the 27/27 case `configure.sh` should skip the
 steps the framework now owns: password set, autologin (`logsInAutomatically`), SSH
-remote login (`enablesRemoteLogin`). SSH *key* injection, chezmoi bootstrap,
+remote login (`enablesRemoteLogin`). SSH *key* injection,
 screensaver/energy-saver settings, and wallpaper have no `VZMacGuestProvisioning`
 equivalent and still run. Gate that skip on `LIMA_CIDATA_GUEST_OS_VERSION >= 27`
 plus a marker that native provisioning actually ran.

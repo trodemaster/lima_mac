@@ -35,7 +35,7 @@ Override tool paths: `make build-26 LIMACTL=/opt/local/bin/limactl`
 **VM configs** (`macos-27.yaml`, `macos-26.yaml`, `macos-15.yaml`, `macos-14.yaml`): Lima YAML files specifying the IPSW image URL, resources (cpus/memory/disk), virtiofs mounts, and provisioning scripts. All VMs mount `~/Developer/lima_mac` into the guest at `/Volumes/lima_mac`. The YAML provisioning scripts write `/etc/sudoers.d/admin` granting `%admin ALL=(ALL) NOPASSWD:ALL` at first boot.
 
 **`configure.sh`** — runs inside the VM at first boot via Lima's provisioning system, and also called explicitly by the Makefile for specific sub-commands:
-- *(no arg)*: full first-boot provisioning — password setup, auto-login, setup assistant suppression, screensaver/lock/energy-saver disable, SSH key injection, chezmoi bootstrap
+- *(no arg)*: full first-boot provisioning — password setup, auto-login, setup assistant suppression, screensaver/lock/energy-saver disable, SSH key injection
 - `runner`: registers the VM as a GitHub Actions runner (called with `RUNNER_LABEL` and `RUNNER_TOKEN` env vars)
 - `autologin`: re-applies auto-login after OS upgrades clear it — also re-runs `configure_screensaver` to restore lock/energy-saver settings
 - `wallpaper`: sets login window and user desktop wallpaper to Space Gray; skips user desktop if Finder doesn't respond (non-fatal)
@@ -52,7 +52,9 @@ Override tool paths: `make build-26 LIMACTL=/opt/local/bin/limactl`
 
 **Makefile `wait_mount` macro** — called after `autologin-reboot.sh` before the wallpaper step. Polls until `/Volumes/lima_mac/configure.sh` exists inside the guest (up to 2 min, 5s intervals). The Lima guest agent creates the virtiofs symlink a few seconds after SSH is reachable; without this wait the wallpaper step fails with "no such file or directory."
 
-**`.envrc`** (gitignored, copy from `example.envrc`): secrets sourced by `configure.sh` inside the VM via the shared volume. Key variables: `MACOS_PASSWORD`, `SKIP_CHEZMOI`, `SSH_PUBLIC_KEY`, `AUTO_LOGIN`; same content on far-star and umac. Lima creates the account with a random password and auto-login (`osOpts.Darwin.autoLogin`); `configure_password` then moves the account, login keychain, `/etc/kcpassword` and `~/password` to `MACOS_PASSWORD`, on any boot where they differ.
+**`dotfiles.sh`** — applies dotfiles with chezmoi, by hand only: `limactl shell <vm> /Volumes/lima_mac/dotfiles.sh [github-user]`. No build or boot step calls it; the runners never get dotfiles.
+
+**`.envrc`** (gitignored, copy from `example.envrc`): secrets sourced by `configure.sh` inside the VM via the shared volume. Key variables: `MACOS_PASSWORD`, `SSH_PUBLIC_KEY`, `AUTO_LOGIN`; same content on far-star and umac. Lima creates the account with a random password and auto-login (`osOpts.Darwin.autoLogin`); `configure_password` then moves the account, login keychain, `/etc/kcpassword` and `~/password` to `MACOS_PASSWORD`, on any boot where they differ.
 
 **Headless and Screen Sharing** — the 15, 26 and 27 VMs open no window (`video.display: headless`); connect with `open vnc://blake@lima-macos-NN.local` from the host. `configure.sh` enables the service with `launchctl` (`sysadminctl` has no option for it, `kickstart` can't since 12.1), and `macos-setup` writes the ScreenCapture and PostEvent rows for `com.apple.screensharing.agent` into the system TCC.db of the stopped VM. Without them the viewer logs in to a black screen.
 
