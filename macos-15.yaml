@@ -71,6 +71,9 @@ ssh:
   forwardAgent: false
   # Also load ~/.ssh/*.pub so tools like rsync work without extra config.
   loadDotSSHPubKeys: true
+  # Fixed port, on the host's 127.0.0.1 only (Lima can't open the guest's port 22 to the
+  # network). From another machine: ssh -J <host> -p 2215 blake@127.0.0.1
+  localPort: 2215
 
 # ── Networking ─────────────────────────────────────────────────────────────────
 
@@ -78,6 +81,16 @@ networks:
   # vzNAT gives the VM a routable IP accessible from the host (but not other guests).
   # Requires vmType: vz; no extra daemons needed.
   - vzNAT: true
+
+# ── Port forwards ──────────────────────────────────────────────────────────────
+
+portForwards:
+  # Screen Sharing for other machines: <host>:5715. static, because Lima can't detect
+  # listening ports in a macOS guest.
+  - guestPort: 5900
+    hostPort: 5715
+    hostIP: "0.0.0.0"
+    static: true
 
 # ── Filesystem mounts ──────────────────────────────────────────────────────────
 

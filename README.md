@@ -186,6 +186,25 @@ from the host, with `MACOS_PASSWORD`:
 open vnc://blake@lima-macos-27.local
 ```
 
+From any other machine, including Screens on macOS or iPadOS and DeskVNC, connect to the
+host's own name and the VM's port. The same address works away from home over Tailscale.
+
+| VM | Screen Sharing | SSH (on the host's 127.0.0.1 only) |
+|---|---|---|
+| macOS 15 | `umac.jibb.tv:5715` | 2215 |
+| macOS 26 | `far-star.jibb.tv:5726` | 2226 |
+| macOS 27 | `far-star.jibb.tv:5727` | 2227 |
+
+Lima can't open the guest's port 22 to the network, so SSH goes through the host:
+
+```bash
+ssh -J far-star -p 2227 blake@127.0.0.1
+```
+
+The ports are set by `portForwards` and `ssh.localPort` in each `macos-*.yaml`. The Screen
+Sharing port runs over Lima's SSH connection to the VM. If it stops answering while the VM
+is up, restart the VM with `make restart-NN`.
+
 `configure.sh` turns the service on. `macos-setup` (`make patch-NN`, part of every build)
 writes the Screen Recording and input permissions it needs; without them the login works but
 the screen is black.
