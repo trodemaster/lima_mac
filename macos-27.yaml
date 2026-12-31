@@ -98,10 +98,10 @@ networks:
 # ── Port forwards ──────────────────────────────────────────────────────────────
 
 portForwards:
-  # Screen Sharing for other machines: <host>:5727. static, because Lima can't detect
+  # Screen Sharing for other machines: <host>:5927. static, because Lima can't detect
   # listening ports in a macOS guest.
   - guestPort: 5900
-    hostPort: 5727
+    hostPort: 5927
     hostIP: "0.0.0.0"
     static: true
 

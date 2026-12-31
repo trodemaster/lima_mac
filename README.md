@@ -191,9 +191,9 @@ host's own name and the VM's port. The same address works away from home over Ta
 
 | VM | Screen Sharing | SSH (on the host's 127.0.0.1 only) |
 |---|---|---|
-| macOS 15 | `umac.jibb.tv:5715` | 2215 |
-| macOS 26 | `far-star.jibb.tv:5726` | 2226 |
-| macOS 27 | `far-star.jibb.tv:5727` | 2227 |
+| macOS 15 | `umac.jibb.tv:5915` | 2215 |
+| macOS 26 | `far-star.jibb.tv:5926` | 2226 |
+| macOS 27 | `far-star.jibb.tv:5927` | 2227 |
 
 Lima can't open the guest's port 22 to the network, so SSH goes through the host:
 
