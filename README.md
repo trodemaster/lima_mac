@@ -186,14 +186,23 @@ from the host, with `MACOS_PASSWORD`:
 open vnc://blake@lima-macos-27.local
 ```
 
-From any other machine, including Screens on macOS or iPadOS and DeskVNC, connect to the
-host's own name and the VM's port. The same address works away from home over Tailscale.
+From any other machine, connect to the host's own name and the VM's port. The same address
+works away from home over Tailscale.
 
 | VM | Screen Sharing | SSH (on the host's 127.0.0.1 only) |
 |---|---|---|
 | macOS 15 | `umac.jibb.tv:5915` | 2215 |
 | macOS 26 | `far-star.jibb.tv:5926` | 2226 |
 | macOS 27 | `far-star.jibb.tv:5927` | 2227 |
+
+**In the Screens app, enter the host's IP address, not its name.** With `umac.jibb.tv` and port
+5915, Screens 5.10.12 found umac through Bonjour and connected to umac's own Screen Sharing on
+port 5900. That looks like a wrong password or a closed connection. Add the entry with **+**, not
+from Nearby. The IP also works over Tailscale, through the subnet route. To look it up:
+
+```bash
+dscacheutil -q host -a name umac.jibb.tv
+```
 
 Lima can't open the guest's port 22 to the network, so SSH goes through the host:
 
